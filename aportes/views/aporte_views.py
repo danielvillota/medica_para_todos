@@ -5,6 +5,8 @@ from aportes.models import Aporte
 from afiliaciones.models import Afiliacion
 from aportes.serializers import AporteSerializer
 from django.db.models import Sum
+from django.db import transaction
+from bodega.models import Papeleria
 
 class AporteView(APIView):
     def get(self, request, afiliacion_id):
@@ -28,7 +30,7 @@ class AporteView(APIView):
     def post(self, request):
         serializer=AporteSerializer(data=request.data)
         if serializer.is_valid():
-            serializer.save() 
+            serializer.save(id_usuario=request.user) 
             return Response({
                 "message":"Aporte creado exitosamente",
                 "data":serializer.data
@@ -60,12 +62,31 @@ class AporteDetalle(APIView):
     
     def delete(self, request, id):
         try:
-            aporte=Aporte.objects.get(id=id)
+            with transaction.atomic():
+
+                aporte = Aporte.objects.select_for_update().get(id=id)
+
+                # Buscar el recibo utilizado por el aporte
+                papeleria = Papeleria.objects.select_for_update().filter(
+                    tipo_documento=3,
+                    valor=aporte.recibo,
+                    id_asesor=aporte.id_asesor,
+                    is_asignado=True
+                ).first()
+
+                # Liberar el recibo
+                if papeleria:
+                    papeleria.is_asignado = False
+                    papeleria.save(update_fields=['is_asignado'])
+
+                # Eliminar el aporte
+                aporte.delete()
+
+            return Response({
+                "message": "Aporte eliminado exitosamente"
+            }, status=status.HTTP_200_OK)
+
         except Aporte.DoesNotExist:
             return Response({
-                "message":"no existe el aporte con ese id"
-            },status=status.HTTP_404_NOT_FOUND)
-        aporte.delete()
-        return Response({
-            "message":"aporte eliminado exitosamente"
-        },status=status.HTTP_200_OK)
+                "message": "No existe el aporte con ese id"
+            }, status=status.HTTP_404_NOT_FOUND)
