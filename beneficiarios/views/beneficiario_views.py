@@ -9,7 +9,7 @@ class BeneficiarioView(APIView):
     def post(self, request):
         serializer=BeneficiarioSerializer(data=request.data, context={'request': request})
         if serializer.is_valid():
-            serializer.save()
+            serializer.save(id_usuario=request.user)
             return Response({
                 "message":"Beneficiario creado correctamente",
                 "data":serializer.data

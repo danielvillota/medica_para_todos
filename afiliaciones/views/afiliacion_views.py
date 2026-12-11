@@ -136,6 +136,7 @@ class AfiliacionCarnetView(APIView):
 class AfiliacionReporteView(APIView):
     def get(self, request):
         asesor=request.query_params.get('asesor')
+        departamento = request.query_params.get('departamento')
         municipio=request.query_params.get('municipio')
         fecha_inicio = request.query_params.get("fecha_inicio")
         fecha_fin = request.query_params.get("fecha_fin")
@@ -163,6 +164,12 @@ class AfiliacionReporteView(APIView):
         if asesor:
             afiliaciones = afiliaciones.filter(
                 id_asesor_id=asesor
+            )
+        
+        # Filtro por departamento
+        if departamento:
+            afiliaciones = afiliaciones.filter(
+                id_titular__id_municipio__id_departamento_id=departamento
             )
 
         if municipio:
